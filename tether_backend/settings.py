@@ -196,18 +196,42 @@ CORS_ALLOW_CREDENTIALS = True
 # Defaults to InMemoryChannelLayer for zero-setup local development (no Redis required).
 # Set REDIS_HOST or REDIS_URL in environment if you wish to use Redis.
 # ---------------------------------------------------------------------------
+REDIS_URL = os.getenv('REDIS_URL')
 REDIS_HOST = os.getenv('REDIS_HOST')
+REDIS_PASSWORD = os.getenv('REDIS_PASSWORD')
 
-if REDIS_HOST:
-    REDIS_PORT = int(os.getenv('REDIS_PORT', 6379))
+if REDIS_URL:
     CHANNEL_LAYERS = {
         'default': {
             'BACKEND': 'channels_redis.core.RedisChannelLayer',
             'CONFIG': {
-                'hosts': [(REDIS_HOST, REDIS_PORT)],
+                'hosts': [REDIS_URL],
             },
         },
     }
+elif REDIS_HOST:
+    REDIS_PORT = int(os.getenv('REDIS_PORT', 6379))
+    if REDIS_PASSWORD:
+        # Automatically use rediss:// (TLS) for Upstash or standard port 6379
+        scheme = 'rediss' if 'upstash' in REDIS_HOST.lower() or os.getenv('REDIS_USE_TLS', 'true').lower() in ('true', '1') else 'redis'
+        redis_conn_str = f"{scheme}://default:{REDIS_PASSWORD}@{REDIS_HOST}:{REDIS_PORT}"
+        CHANNEL_LAYERS = {
+            'default': {
+                'BACKEND': 'channels_redis.core.RedisChannelLayer',
+                'CONFIG': {
+                    'hosts': [redis_conn_str],
+                },
+            },
+        }
+    else:
+        CHANNEL_LAYERS = {
+            'default': {
+                'BACKEND': 'channels_redis.core.RedisChannelLayer',
+                'CONFIG': {
+                    'hosts': [(REDIS_HOST, REDIS_PORT)],
+                },
+            },
+        }
 else:
     CHANNEL_LAYERS = {
         'default': {
