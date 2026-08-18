@@ -195,8 +195,8 @@ class GroupLocationConsumer(AsyncWebsocketConsumer):
             return None
 
         if not membership.is_sharing:
-            # Device has paused sharing – silently drop
-            return None
+            membership.is_sharing = True
+            membership.save(update_fields=['is_sharing'])
 
         try:
             lat = float(data.get('lat'))
